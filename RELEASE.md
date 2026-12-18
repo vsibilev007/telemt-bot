@@ -15,6 +15,7 @@
 - The configuration editor retains the revision received from Telemt and uses it to detect concurrent edits. Runtime reload from the editor uses the revision saved by that editor.
 - The bot sends mutation requests only once when an HTTP connection drops. It handles documented readiness and closed WEB session responses separately.
 - Docker health checks work in Lite mode and honor the configured heartbeat path. The Compose quick start downloads `.env.example` and explains how to set a Telemt address reachable from the bot container.
+- Updated aiohttp to 3.14.4 and Pillow to 13.0.0 to address the HIGH and CRITICAL findings from the Docker image scan.
 
 ### Русский
 
@@ -29,6 +30,7 @@
 - Редактор конфигурации сохраняет ревизию из ответа Telemt и распознаёт параллельные правки. Перезагрузка из редактора привязана к ревизии, которую он сохранил.
 - При разрыве HTTP-соединения бот пропускает повторы запросов записи. Клиент отдельно обрабатывает предусмотренные API ответы о готовности и закрытых WEB-сессиях.
 - Проверка состояния Docker работает в Lite-режиме и учитывает заданный путь к heartbeat-файлу. Инструкция по запуску через Compose скачивает `.env.example` и объясняет, как указать доступный из контейнера адрес Telemt.
+- Обновлены aiohttp до 3.14.4 и Pillow до 13.0.0 для устранения уязвимостей HIGH и CRITICAL, обнаруженных при сканировании Docker-образа.
 
 ## v1.7 — Bilingual UI and Bulk Creation Wizard
 
