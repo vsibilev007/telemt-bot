@@ -19,6 +19,7 @@
 
 ```bash
 curl -O https://raw.githubusercontent.com/vsibilev007/telemt-bot/main/docker-compose.yml
+curl -O https://raw.githubusercontent.com/vsibilev007/telemt-bot/main/.env.example
 ```
 
 ### 2. Create configuration
@@ -33,13 +34,13 @@ Fill in the required variables:
 ```env
 BOT_TOKEN=1234567890:AABBCCDDEEFFaabbccddeeff
 ALLOWED_USERS=123456789
-SERVER_URL=http://127.0.0.1:9091
+SERVER_URL=http://telemt:9091
 SERVER_NAME=My Telemt
 ```
 
 > `BOT_TOKEN` — get from [@BotFather](https://t.me/BotFather).
 > `ALLOWED_USERS` — Telegram user_id, comma-separated. Get yours: [@userinfobot](https://t.me/userinfobot).
-> `SERVER_URL` — Telemt Control API address (default: `127.0.0.1:9091`).
+> Set a Control API address reachable from the bot container. The example `telemt:9091` assumes both containers share a network and Telemt has the name `telemt`. If Telemt runs on the host, use its private address reachable from the container. Check `listen` and `whitelist` under `[server.api]` in Telemt.
 
 ### 3. Start
 

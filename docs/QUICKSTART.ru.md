@@ -19,6 +19,7 @@
 
 ```bash
 curl -O https://raw.githubusercontent.com/vsibilev007/telemt-bot/main/docker-compose.yml
+curl -O https://raw.githubusercontent.com/vsibilev007/telemt-bot/main/.env.example
 ```
 
 ### 2. Создать конфигурацию
@@ -33,13 +34,13 @@ nano .env
 ```env
 BOT_TOKEN=1234567890:AABBCCDDEEFFaabbccddeeff
 ALLOWED_USERS=123456789
-SERVER_URL=http://127.0.0.1:9091
+SERVER_URL=http://telemt:9091
 SERVER_NAME=My Telemt
 ```
 
 > `BOT_TOKEN` — получить у [@BotFather](https://t.me/BotFather).
 > `ALLOWED_USERS` — Telegram user_id через запятую. Узнать: [@userinfobot](https://t.me/userinfobot).
-> `SERVER_URL` — адрес Control API Telemt (по умолчанию `127.0.0.1:9091`).
+> Укажите адрес Control API, доступный из контейнера бота. Пример `telemt:9091` предполагает, что оба контейнера подключены к общей сети и у Telemt есть имя `telemt`. Если Telemt запущен на хосте, используйте его доступный из контейнера приватный адрес. Проверьте `listen` и `whitelist` в секции `[server.api]` Telemt.
 
 ### 3. Запустить
 

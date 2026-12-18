@@ -68,6 +68,6 @@ USER appuser
 # Бот — long-polling процесс без HTTP-порта, поэтому health проверяется
 # по heartbeat-файлу, который трогает scheduler.py каждые 20с.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD find /tmp/healthy -mmin -1 2>/dev/null | grep -q . || exit 1
+    CMD find "${TELEMT_BOT_HEARTBEAT_PATH:-/tmp/healthy}" -mmin -1 2>/dev/null | grep -q . || exit 1
 
 ENTRYPOINT ["python", "bot.py"]

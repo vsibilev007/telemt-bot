@@ -1,47 +1,31 @@
-# v1.7 — Bilingual UI and Bulk Creation Wizard / Двуязычный интерфейс и визард массового создания
+# v1.8 — Telemt Control API Tools / Инструменты Telemt Control API
 
-Image: `docker pull ghcr.io/vsibilev007/telemt-bot:1.7` (or `:latest`)
+Image: `docker pull ghcr.io/vsibilev007/telemt-bot:1.8` (or `:latest`)
 
 ## English
 
-### Bulk creation wizard
+### Control API tools
 
-- Step-by-step wizard instead of one text line: **name template** -> **count** (5/10/25/50 or custom) -> **expiry** (+7/+30/+90 days, none or a concrete date) -> **quota** (none/10/50/100 GB or custom)
-- **Preview before creating**: shows the generated names (guest1...guestN), the concrete expiry date, quota and a WEB-profiles toggle — nothing is created until "Create N" is pressed
-- Fast path kept: the line `guest 5 30` in the template step jumps straight to the preview
-- WEB profiles are added with a single `PATCH /v1/config?reload=instant`, only when enabled in the preview
-- **Repeat** button in the report: create another batch with the same parameters (existing names are skipped, not failed)
+- Open `/api` in a private bot chat to inspect the selected node's API capabilities, configuration schema, published configuration state, and access policy. Reports arrive as JSON attachments.
+- Use `/api validate <JSON>` to check a configuration patch before saving. Use `/api policy-set <JSON>` to review and confirm an access-policy change for the selected node. The server checks both the source revision and the active publication before writing.
+- The selected Telemt build determines which operations are available. When a cluster is selected, these commands operate on the selected node.
 
-### Bilingual interface (ru/en)
+### Fixes
 
-- All UI strings (commands, buttons, handler texts, formatters, alerts, /help) live in `i18n_*.py` tables
-- Switched by the environment variable **`BOT_LANG=ru|en`** (default `ru` — unchanged behavior)
-- `/help`, command descriptions and the Telegram main menu are fully translated
-
-### Also
-
-- CI: the tag trigger is widened to `v*` — two-component tags like v1.6 never fired the release job before; a rolling pre-release is auto-updated on every successful `main` build with a fresh commit list and image info
-- The `/start` greeting uses a localized fallback name ("друг"/"friend") when the profile has no first name
-- New i18n coverage tests — 5 tests, total **88**
+- The configuration editor retains the revision received from Telemt and uses it to detect concurrent edits. Runtime reload from the editor uses the revision saved by that editor.
+- The bot sends mutation requests only once when an HTTP connection drops. It handles documented readiness and closed WEB session responses separately.
+- Docker health checks work in Lite mode and honor the configured heartbeat path. The Compose quick start downloads `.env.example` and explains how to set a Telemt address reachable from the bot container.
 
 ## Русский
 
-### Визард массового создания
+### Инструменты Control API
 
-- Вместо одной текстовой строки — пошаговый визард: **шаблон имени** -> **количество** (5/10/25/50 или своё) -> **срок** (+7/+30/+90 дней, без срока или конкретная дата) -> **квота** (без/10/50/100 ГБ или своя)
-- **Превью перед созданием**: показывает предлагаемые имена (guest1...guestN), конкретную дату истечения, квоту и переключатель WEB-профилей — можно отказаться; ничего не создаётся, пока не нажато «Создать N»
-- Быстрый путь сохранён: строка `guest 5 30` в шаге шаблона сразу открывает превью
-- WEB-профили добавляются одним `PATCH /v1/config?reload=instant` и только если включены в превью
-- Кнопка **«Повторить»** в отчёте: создать ещё пачку с теми же параметрами (существующие имена пропускаются, а не валятся ошибкой)
+- Команда `/api` в личном чате с ботом показывает возможности API, схему, состояние опубликованной конфигурации и политику доступа выбранного узла. Отчёты приходят JSON-файлами.
+- Команда `/api validate <JSON>` проверяет изменения конфигурации перед сохранением. Команда `/api policy-set <JSON>` запрашивает подтверждение правки политики доступа на выбранном узле. Перед записью сервер проверяет ревизию исходной конфигурации и состояние активной публикации.
+- Набор доступных операций зависит от сборки Telemt. Если выбран кластер, команды выполняются на выбранном узле.
 
-### Двуязычный интерфейс (ru/en)
+### Исправления
 
-- Все строки интерфейса (команды, кнопки, тексты хендлеров, форматтеры, алерты, /help) разнесены по таблицам `i18n_*.py`
-- Переключение через переменную окружения **`BOT_LANG=ru|en`** (по умолчанию `ru` — прежнее поведение)
-- Справка `/help`, описания команд и главное меню Telegram переведены полностью
-
-### Прочее
-
-- CI: триггер по тегам расширен до `v*` — двухкомпонентные теги вроде v1.6 раньше не запускали релизную джобу; после каждого билда `main` обновляется rolling-pre-release со свежим списком коммитов и образом
-- Приветствие `/start` использует локализованный запасной вариант имени («друг»/«friend»), если у профиля Telegram его нет
-- Новые тесты покрытия i18n — 5 тестов, всего **88**
+- Редактор конфигурации сохраняет ревизию из ответа Telemt и распознаёт параллельные правки. Перезагрузка из редактора привязана к ревизии, которую он сохранил.
+- При разрыве HTTP-соединения бот пропускает повторы запросов записи. Клиент отдельно обрабатывает предусмотренные API ответы о готовности и закрытых WEB-сессиях.
+- Проверка состояния Docker работает в Lite-режиме и учитывает заданный путь к heartbeat-файлу. Инструкция по запуску через Compose скачивает `.env.example` и объясняет, как указать доступный из контейнера адрес Telemt.

@@ -10,6 +10,7 @@
 
 ```bash
 curl -O https://raw.githubusercontent.com/vsibilev007/telemt-bot/main/docker-compose.yml
+curl -O https://raw.githubusercontent.com/vsibilev007/telemt-bot/main/.env.example
 cp .env.example .env && nano .env
 docker compose up -d
 ```

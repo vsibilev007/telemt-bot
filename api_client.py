@@ -34,6 +34,8 @@ def _get_session(base_url: str) -> aiohttp.ClientSession:
     session = _sessions.get(base_url)
     if session is None or session.closed:
         session = aiohttp.ClientSession(timeout=TIMEOUT)
+        # aiohttp also retries DELETE by default. Keep replay limited to GET below.
+        session._retry_connection = False
         _sessions[base_url] = session
     return session
 
@@ -50,10 +52,12 @@ async def close_http_sessions():
 
 
 class ApiError(Exception):
-    def __init__(self, code: str, message: str, status: int = 0):
+    def __init__(self, code: str, message: str, status: int = 0, *, request_id=None, details=None):
         self.code = code
         self.message = message
         self.status = status
+        self.request_id = request_id
+        self.details = details
         super().__init__(f"[{code}] {message}")
 
 
@@ -74,40 +78,67 @@ class TelemetClient:
         path: str,
         json: Any = None,
         if_match: Optional[str] = None,
-    ) -> dict:
+        *,
+        if_runtime_match: str | None = None,
+        include_revision: bool = False,
+        accepted_statuses: tuple[int, ...] = (),
+        params: dict[str, str] | None = None,
+        timeout: aiohttp.ClientTimeout = TIMEOUT,
+    ) -> Any:
         url = f"{self.base_url}/v1{path}"
         headers = self._headers()
         if if_match:
             headers["If-Match"] = if_match
+        if if_runtime_match:
+            headers["If-Runtime-Match"] = if_runtime_match
 
-        sem = _get_semaphore(self.base_url)
         session = _get_session(self.base_url)
-        async with sem:
-            # Keep-alive соединение могло быть закрыто сервером между запросами —
-            # один ретрай устанавливает свежее соединение.
-            for attempt in (1, 2):
+        async with _get_semaphore(self.base_url):
+            attempts = 2 if method == "GET" else 1
+            for attempt in range(attempts):
                 try:
                     async with session.request(
-                        method, url, headers=headers, json=json
+                        method, url, headers=headers, json=json, params=params,
+                        timeout=timeout, allow_redirects=method == "GET",
                     ) as resp:
-                        data = await resp.json(content_type=None)
-                        if not data.get("ok"):
-                            err = data.get("error", {})
+                        try:
+                            envelope = await resp.json(content_type=None)
+                        except (ValueError, UnicodeError) as error:
                             raise ApiError(
-                                code=err.get("code", "unknown"),
-                                message=err.get("message", str(data)),
+                                "invalid_response", "Expected a JSON response from Telemt",
+                                status=resp.status,
+                            ) from error
+                        if not isinstance(envelope, dict) or not isinstance(envelope.get("ok"), bool):
+                            raise ApiError(
+                                "invalid_response", "Invalid Telemt response envelope",
                                 status=resp.status,
                             )
-                        return data.get("data", {})
-                except aiohttp.ServerTimeoutError:
-                    raise ApiError("timeout", "Нет ответа от API за 10с", status=0)
-                except aiohttp.ServerDisconnectedError:
-                    if attempt == 2:
-                        raise ApiError(
-                            "unreachable", "Сервер разорвал соединение", status=0
-                        )
-                except aiohttp.ClientConnectorError as e:
-                    raise ApiError("unreachable", f"Не удалось подключиться: {e}", status=0)
+                        if not envelope["ok"]:
+                            err = envelope.get("error")
+                            if not isinstance(err, dict):
+                                err = {}
+                            raise ApiError(
+                                code=err.get("code", "unknown"),
+                                message=err.get("message", "Telemt request failed"),
+                                status=resp.status,
+                                request_id=envelope.get("request_id"),
+                                details=err.get("details"),
+                            )
+                        if not (200 <= resp.status < 300 or resp.status in accepted_statuses):
+                            raise ApiError("unexpected_status", "Unexpected HTTP status", resp.status)
+                        payload = envelope.get("data", {})
+                        if include_revision:
+                            if not isinstance(payload, dict):
+                                raise ApiError("invalid_response", "Expected a JSON object", resp.status)
+                            return {**payload, "revision": envelope.get("revision") or payload.get("revision")}
+                        return payload
+                except TimeoutError as error:
+                    raise ApiError("timeout", "Telemt request timed out") from error
+                except aiohttp.ServerDisconnectedError as error:
+                    if attempt + 1 == attempts:
+                        raise ApiError("unreachable", "Connection to Telemt was closed") from error
+                except aiohttp.ClientError as error:
+                    raise ApiError("unreachable", "Connection to Telemt failed") from error
 
     # ─── Endpoints ───────────────────────────────────────────────────────────
 
@@ -116,7 +147,7 @@ class TelemetClient:
 
     async def get_health_ready(self) -> dict:
         """GET /v1/health/ready (3.5.11). 503 всё равно несёт ok=true и HealthReadyData."""
-        return await self._request("GET", "/health/ready")
+        return await self._request("GET", "/health/ready", accepted_statuses=(503,))
 
     async def get_system_info(self) -> dict:
         return await self._request("GET", "/system/info")
@@ -231,7 +262,39 @@ class TelemetClient:
 
     async def get_config(self) -> dict:
         """GET /v1/config (3.4.16+)"""
-        return await self._request("GET", "/config")
+        return await self._request("GET", "/config", include_revision=True)
+
+    async def get_capabilities(self) -> dict:
+        return await self._request("GET", "/capabilities", include_revision=True)
+
+    async def get_config_schema(self) -> dict:
+        return await self._request("GET", "/config/schema", include_revision=True)
+
+    async def get_config_state(self, sections: str = "") -> dict:
+        return await self._request(
+            "GET", "/config/state", params={"sections": sections} if sections else None,
+            include_revision=True,
+        )
+
+    async def validate_config(
+        self, payload: dict, *, if_match: str = "", if_runtime_match: str = "",
+    ) -> dict:
+        return await self._request(
+            "POST", "/config/validate", json=payload, if_match=if_match,
+            if_runtime_match=if_runtime_match, include_revision=True,
+            timeout=aiohttp.ClientTimeout(total=35, connect=3),
+        )
+
+    async def get_access_policy(self) -> dict:
+        return await self._request("GET", "/access/policy", include_revision=True)
+
+    async def patch_access_policy(
+        self, payload: dict, *, if_match: str, if_runtime_match: str,
+    ) -> dict:
+        return await self._request(
+            "PATCH", "/access/policy", json=payload, if_match=if_match,
+            if_runtime_match=if_runtime_match, include_revision=True,
+        )
 
     async def patch_config(self, payload: dict, if_match: str = "", reload: str = "") -> dict:
         """PATCH /v1/config (3.4.16+). reload: 'instant' или 'drain' (3.4.25+)"""
@@ -240,12 +303,15 @@ class TelemetClient:
             path += f"?reload={reload}"
         return await self._request("PATCH", path, json=payload, if_match=if_match or None)
 
-    async def system_reload(self, mode: str = "instant", failure_policy: str = "keep_new", timeout_secs: int = 30) -> dict:
+    async def system_reload(
+        self, mode: str = "instant", failure_policy: str = "keep_new", timeout_secs: int = 30,
+        *, if_match: str = "",
+    ) -> dict:
         """POST /v1/system/reload (3.4.25+) — runtime reload без перезапуска процесса"""
         body = {"mode": mode, "failure_policy": failure_policy}
         if mode == "drain":
             body["timeout_secs"] = timeout_secs
-        return await self._request("POST", "/system/reload", json=body)
+        return await self._request("POST", "/system/reload", json=body, if_match=if_match)
 
     async def get_reload_status(self, reload_id: int) -> dict:
         """GET /v1/system/reload/{id} (3.4.25+) — статус reload операции"""
@@ -281,7 +347,7 @@ class TelemetClient:
 
     async def get_web_session(self, session_ref: str) -> dict:
         """GET /v1/runtime/web/sessions/{session_ref} — детали одной сессии"""
-        return await self._request("GET", f"/runtime/web/sessions/{session_ref}")
+        return await self._request("GET", f"/runtime/web/sessions/{session_ref}", accepted_statuses=(410,))
 
     async def close_web_sessions(self, runtime_instance: str, selector: dict) -> dict:
         """POST /v1/runtime/web/sessions/close — закрыть сессии"""

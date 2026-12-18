@@ -52,24 +52,25 @@ def setup(bot, config: Config):
     _config = config
     _scheduler = AsyncIOScheduler(timezone="UTC")
 
-    _scheduler.add_job(
-        _collect_traffic,
-        IntervalTrigger(minutes=15),
-        id="collect_traffic",
-        replace_existing=True,
-    )
-    _scheduler.add_job(
-        _check_health,
-        IntervalTrigger(minutes=2),
-        id="check_health",
-        replace_existing=True,
-    )
-    _scheduler.add_job(
-        _cleanup,
-        IntervalTrigger(hours=24),
-        id="cleanup",
-        replace_existing=True,
-    )
+    if not config.lite_mode:
+        _scheduler.add_job(
+            _collect_traffic,
+            IntervalTrigger(minutes=15),
+            id="collect_traffic",
+            replace_existing=True,
+        )
+        _scheduler.add_job(
+            _check_health,
+            IntervalTrigger(minutes=2),
+            id="check_health",
+            replace_existing=True,
+        )
+        _scheduler.add_job(
+            _cleanup,
+            IntervalTrigger(hours=24),
+            id="cleanup",
+            replace_existing=True,
+        )
     _scheduler.add_job(
         _heartbeat,
         IntervalTrigger(seconds=20),
@@ -78,7 +79,7 @@ def setup(bot, config: Config):
     )
 
     _scheduler.start()
-    logger.info(t("sch.scheduler_on"), 4)
+    logger.info(t("sch.scheduler_on"), len(_scheduler.get_jobs()))
 
 
 def stop():

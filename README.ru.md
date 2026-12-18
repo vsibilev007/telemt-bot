@@ -16,9 +16,12 @@
 ```bash
 # Однострочная установка через Docker
 curl -O https://raw.githubusercontent.com/vsibilev007/telemt-bot/main/docker-compose.yml
+curl -O https://raw.githubusercontent.com/vsibilev007/telemt-bot/main/.env.example
 cp .env.example .env && nano .env
 docker compose up -d
 ```
+
+Укажите в `.env` адрес `SERVER_URL`, доступный из контейнера бота.
 
 - [Инструкция по быстрому запуску](docs/QUICKSTART.ru.md)
 - [Quick Start Guide](docs/QUICKSTART.en.md)
@@ -70,6 +73,13 @@ docker compose up -d
 | `/status` | Статус всех серверов |
 | `/reload_status id` | Статус операции runtime reload |
 | `/id` | Ваш Telegram ID |
+
+
+Команда `/api` в личном чате показывает операции Control API для выбранного узла, в том числе при выборе кластера. Доступность зависит от сборки Telemt. Результаты приходят JSON-файлами.
+
+- `/api capabilities`, `/api schema`, `/api state general,access` показывают возможности, схему и состояние опубликованной конфигурации. Без списка секций выводятся все секции.
+- `/api validate {"general":{"log_level":"normal"}}` проверяет изменения без записи.
+- `/api policy` показывает политику доступа. `/api policy-set {"user_max_tcp_conns_global_each":12}` запрашивает подтверждение перед записью.
 
 ---
 

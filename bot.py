@@ -34,6 +34,7 @@ async def setup_bot_menu(bot: Bot, config=None):
     lite = config.lite_mode if config else False
     commands = [
         BotCommand(command="menu",    description=t("cmd.menu")),
+        BotCommand(command="api",     description=t("cmd.api")),
         BotCommand(command="help",    description=t("cmd.help")),
         BotCommand(command="adduser", description=t("cmd.adduser")),
         BotCommand(command="find",    description=t("cmd.find")),
@@ -80,9 +81,8 @@ async def main():
     dp.include_router(router)
 
     await setup_bot_menu(bot, config)
-    if not config.lite_mode:
-        sched.setup(bot, config)
-    else:
+    sched.setup(bot, config)
+    if config.lite_mode:
         logger.info(t("sch.lite_on"))
 
     logger.info(

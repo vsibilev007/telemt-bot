@@ -25,6 +25,7 @@ _NO_LINK_PREVIEW = LinkPreviewOptions(is_disabled=True)
 
 from api_client import ApiError, TelemetClient, cluster_write, cluster_read, cluster_users_with_nodes, NodeResult
 from config import Config
+from control_handlers import router as control_router
 import database as db
 from i18n import t
 from export_utils import users_to_csv, users_to_xlsx
@@ -131,6 +132,7 @@ async def _cluster_section(
 
 router = Router()
 router.include_router(export_toml_router)
+router.include_router(control_router)
 
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -2526,30 +2528,41 @@ CONFIG_FIELDS = {
 }
 
 # Кэш текущего конфига для пользователя
-_config_edit_cache: dict[int, dict] = {}
+_config_edit_cache: dict[int, tuple[int, int, str, dict]] = {}
+
+
+def _config_snapshot(cq: CallbackQuery, client: TelemetClient) -> dict:
+    entry = _config_edit_cache.get(_uid(cq))
+    if entry and entry[:3] == (cq.message.chat.id, cq.message.message_id, client.base_url):
+        return entry[3]
+    return {}
+
+
+async def _load_config_snapshot(cq: CallbackQuery, client: TelemetClient) -> dict | None:
+    try:
+        data = await client.get_config()
+    except ApiError as error:
+        await cq.answer(str(error)[:200], show_alert=True)
+        return None
+
+    _config_edit_cache[_uid(cq)] = (
+        cq.message.chat.id, cq.message.message_id, client.base_url, data,
+    )
+    return data
 
 
 @router.callback_query(F.data == "menu:config_edit")
 async def cb_config_edit_menu(cq: CallbackQuery, config: Config):
     """Показать список секций для редактирования."""
-    client, srv = await get_client(_uid(cq), config)
-    try:
-        data = await client.get_config()
-    except ApiError as e:
-        await _safe_edit(cq, f"❌ Ошибка: {e}")
+    client, _ = await get_client(_uid(cq), config)
+    data = await _load_config_snapshot(cq, client)
+    if data is None:
         return
-    except Exception as e:
-        logger.exception("cb_config_edit_menu error")
-        await _safe_edit(cq, f"❌ Ошибка: {type(e).__name__}: {e}")
-        return
-
-    _config_edit_cache[_uid(cq)] = data
     revision = data.get("revision", "")
     header = "<b>⚙️ Редактирование конфига</b>\n"
     if revision:
         header += f"<i>revision: {revision[:12]}…</i>"
     header += "\n\nВыберите секцию:"
-    client, _ = await get_client(_uid(cq), config)
     telemt_version = await _get_telemt_version(client)
     await _safe_edit(cq, header, reply_markup=config_edit_sections_kb(telemt_version))
 
@@ -2557,24 +2570,18 @@ async def cb_config_edit_menu(cq: CallbackQuery, config: Config):
 @router.callback_query(F.data == "configedit:menu")
 async def cb_config_edit_back(cq: CallbackQuery, config: Config):
     """Вернуться к списку секций."""
-    uid = _uid(cq)
-    data = _config_edit_cache.get(uid, {})
-    revision = data.get("revision", "")
-    header = "<b>⚙️ Редактирование конфига</b>\n"
-    if revision:
-        header += f"<i>revision: {revision[:12]}…</i>"
-    header += "\n\nВыберите секцию:"
-    client, _ = await get_client(uid, config)
-    telemt_version = await _get_telemt_version(client)
-    await _safe_edit(cq, header, reply_markup=config_edit_sections_kb(telemt_version))
-
+    await cb_config_edit_menu(cq, config)
 
 @router.callback_query(F.data.startswith("configedit:section:"))
 async def cb_config_edit_section(cq: CallbackQuery, state: FSMContext, config: Config):
     """Показать поля секции."""
     section = cq.data.split(":")[2]
     uid = _uid(cq)
-    data = _config_edit_cache.get(uid, {})
+    client, _ = await get_client(uid, config)
+    data = _config_snapshot(cq, client)
+    if not data.get("revision"):
+        await cq.answer(t("h.control.refresh"), show_alert=True)
+        return
     section_data = data.get(section, {})
 
     # Для вложенных секций
@@ -2599,7 +2606,10 @@ async def cb_config_edit_section(cq: CallbackQuery, state: FSMContext, config: C
             text += f"Текущее значение: <code>{section_data}</code>\n\n"
             text += "Отправь новое значение:"
         await state.set_state(ConfigEditFSM.waiting_value)
-        await state.update_data(section=section, field="__raw__")
+        await state.set_data({
+            "section": section, "field": "__raw__",
+            "revision": data["revision"], "server_url": client.base_url,
+        })
         await _safe_edit(cq, text)
         return
 
@@ -2609,7 +2619,6 @@ async def cb_config_edit_section(cq: CallbackQuery, state: FSMContext, config: C
 
     # Показать текущие значения полей
     # Кнопки "+reload" появились в PATCH /v1/config?reload= (Telemt 3.4.25+)
-    client, srv = await get_client(uid, config)
     version = await _get_telemt_version(client)
     supports_reload = _version_at_least(version, 3, 4, 25)
     await _safe_edit(
@@ -2625,13 +2634,17 @@ async def cb_config_edit_section(cq: CallbackQuery, state: FSMContext, config: C
 
 
 @router.callback_query(F.data.startswith("configedit:field:"))
-async def cb_config_edit_field(cq: CallbackQuery, state: FSMContext):
+async def cb_config_edit_field(cq: CallbackQuery, state: FSMContext, config: Config):
     """Запрос нового значения для поля."""
     parts = cq.data.split(":")
     section, field = parts[2], parts[3]
 
     uid = _uid(cq)
-    data = _config_edit_cache.get(uid, {})
+    client, _ = await get_client(uid, config)
+    data = _config_snapshot(cq, client)
+    if not data.get("revision"):
+        await cq.answer(t("h.control.refresh"), show_alert=True)
+        return
     section_data = data.get(section, {})
     if isinstance(section_data, dict):
         current = section_data.get(field, "—")
@@ -2661,7 +2674,10 @@ async def cb_config_edit_field(cq: CallbackQuery, state: FSMContext):
     hint = hints.get(field, "значение")
 
     await state.set_state(ConfigEditFSM.waiting_value)
-    await state.update_data(section=section, field=field)
+    await state.set_data({
+        "section": section, "field": field,
+        "revision": data["revision"], "server_url": client.base_url,
+    })
     await _safe_edit(cq, f"✏️ <b>{field}</b>\n\nТекущее: <code>{current}</code>\n<i>{hint}</i>\n\nОтправь новое значение или /skip:")
 
 
@@ -2670,16 +2686,18 @@ async def fsm_config_edit_skip(message: Message, state: FSMContext, config: Conf
     """/skip — отмена и возврат в меню конфигурации."""
     await state.clear()
     uid = message.from_user.id
-    data = _config_edit_cache.get(uid, {})
-    revision = data.get("revision", "")
-    header = "<b>⚙️ Редактирование конфига</b>\n"
-    if revision:
-        header += f"<i>revision: {revision[:12]}…</i>"
-    header += "\n\nВыберите секцию:"
     client, _ = await get_client(uid, config)
-    telemt_version = await _get_telemt_version(client)
-    await message.answer(header, reply_markup=config_edit_sections_kb(telemt_version))
-
+    try:
+        data = await client.get_config()
+    except ApiError as error:
+        await message.answer(str(error), parse_mode=None)
+        return
+    version = await _get_telemt_version(client)
+    sent = await message.answer(
+        "<b>⚙️ Редактирование конфига</b>",
+        reply_markup=config_edit_sections_kb(version),
+    )
+    _config_edit_cache[uid] = sent.chat.id, sent.message_id, client.base_url, data
 
 @router.message(ConfigEditFSM.waiting_value, F.text.regexp(r"^[^/]"))
 async def fsm_config_edit_value(message: Message, state: FSMContext, config: Config):
@@ -2695,37 +2713,26 @@ async def fsm_config_edit_value(message: Message, state: FSMContext, config: Con
 
     # Применяем через API
     uid = message.from_user.id
-    cache = _config_edit_cache.get(uid, {})
-    revision = cache.get("revision", "")
+    revision = data.get("revision")
+    client, _ = await get_client(uid, config)
+    if not revision or data.get("server_url") != client.base_url:
+        await message.answer(t("h.control.refresh"))
+        return
 
-    if field == "__raw__":
-        patch = {section: value}
-    else:
-        patch = {section: {field: value}}
-
-    client, srv = await get_client(uid, config)
+    patch = {section: value} if field == "__raw__" else {section: {field: value}}
     try:
         result = await client.patch_config(patch, if_match=revision)
-    except ApiError as e:
-        # Повторный ввод при ошибке API
-        await state.set_state(ConfigEditFSM.waiting_value)
-        await state.update_data(section=section, field=field)
-        await message.answer(
-            f"❌ <b>Ошибка:</b> {e}\n\n"
-            f"Попробуй ещё раз или /skip для отмены:"
-        )
-        return
-    except Exception as e:
-        await state.set_state(ConfigEditFSM.waiting_value)
-        await state.update_data(section=section, field=field)
-        await message.answer(
-            f"❌ <b>Ошибка:</b> {type(e).__name__}: {e}\n\n"
-            f"Попробуй ещё раз или /skip для отмены:"
-        )
+    except ApiError as error:
+        if error.code in ("revision_conflict", "runtime_conflict"):
+            await message.answer(t("h.control.refresh"))
+        else:
+            await state.set_state(ConfigEditFSM.waiting_value)
+            await state.set_data(data)
+            await message.answer(str(error), parse_mode=None)
         return
 
     new_rev = result.get("revision", "")
-    restart = result.get("restart_required", False)
+    restart = result.get("process_restart_required", result.get("restart_required", False))
     changed = result.get("changed", [])
 
     text = "✅ Конфиг обновлён\n"
@@ -2735,8 +2742,8 @@ async def fsm_config_edit_value(message: Message, state: FSMContext, config: Con
         text += f"Изменено: {', '.join(changed)}\n"
     if restart:
         text += "\n⚠️ Требуется перезапуск Telemt!"
-    else:
-        text += "\n✅ Hot-reload применён"
+    elif result.get("runtime_reload_required"):
+        text += "\n" + t("h.cfg.need_reload")
 
     await message.answer(text)
 
@@ -2786,8 +2793,12 @@ async def cb_config_edit_apply(cq: CallbackQuery, config: Config):
         reload_mode, section = "", parts[2]
 
     uid = _uid(cq)
-    cache = _config_edit_cache.get(uid, {})
-    revision = cache.get("revision", "")
+    client, _ = await get_client(uid, config)
+    cache = _config_snapshot(cq, client)
+    revision = cache.get("revision")
+    if not revision:
+        await cq.answer(t("h.control.refresh"), show_alert=True)
+        return
     section_data = cache.get(section, {})
 
     if not section_data:
@@ -2795,13 +2806,13 @@ async def cb_config_edit_apply(cq: CallbackQuery, config: Config):
         return
 
     # Применяем секцию целиком; reload делаем тем же запросом (единый If-Match)
-    client, srv = await get_client(uid, config)
     try:
         result = await client.patch_config(
             {section: section_data}, if_match=revision, reload=reload_mode
         )
     except ApiError as e:
-        await cq.answer(f"❌ {e}", show_alert=True)
+        text = t("h.control.refresh") if e.code in ("revision_conflict", "runtime_conflict") else str(e)
+        await cq.answer(text[:200], show_alert=True)
         return
     except Exception as e:
         await cq.answer(f"❌ {type(e).__name__}: {e}", show_alert=True)
@@ -2816,7 +2827,7 @@ async def cb_config_edit_apply(cq: CallbackQuery, config: Config):
     deferred = result.get("deferred_process_fields") or []
     reload_info = result.get("reload") or {}
 
-    text = f"✅ Секция <b>[{section}]</b> применена\n"
+    text = f"✅ Секция <b>[{section}]</b> сохранена\n"
     if new_rev:
         text += f"revision: <code>{new_rev[:12]}…</code>\n"
     if reload_info:
@@ -2830,10 +2841,9 @@ async def cb_config_edit_apply(cq: CallbackQuery, config: Config):
         text += t("h.cfg.need_restart")
     if deferred:
         text += f"Отложено до перезапуска: <code>{', '.join(deferred)}</code>\n"
-    if not runtime_reload and not process_restart and not reload_info:
-        text += t("h.cfg.hot_reload")
 
-    needs_reload = bool(runtime_reload) and not reload_info and not config.lite_mode
+    cache["reload_revision"] = new_rev
+    needs_reload = bool(runtime_reload and new_rev) and not reload_info and not config.lite_mode
     await _safe_edit(cq, text, reply_markup=config_edit_after_kb(section, needs_reload))
 
 
@@ -2849,11 +2859,16 @@ async def cb_config_edit_reload(cq: CallbackQuery, config: Config):
         await cq.answer(t("h.cfg.bad_mode"), show_alert=True)
         return
 
-    client, srv = await get_client(_uid(cq), config)
+    client, _ = await get_client(_uid(cq), config)
+    revision = _config_snapshot(cq, client).get("reload_revision")
+    if not revision:
+        await cq.answer(t("h.control.refresh"), show_alert=True)
+        return
     try:
-        result = await client.system_reload(mode=mode)
+        result = await client.system_reload(mode=mode, if_match=revision)
     except ApiError as e:
-        await cq.answer(f"❌ {e.message}", show_alert=True)
+        text = t("h.control.refresh") if e.code == "revision_conflict" else e.message
+        await cq.answer(text[:200], show_alert=True)
         return
     except Exception as e:
         await cq.answer(f"❌ {type(e).__name__}: {e}", show_alert=True)
@@ -2877,9 +2892,13 @@ async def cb_config_edit_reload(cq: CallbackQuery, config: Config):
 
 
 @router.callback_query(F.data.startswith("configedit:confirm:"))
-async def cb_config_edit_confirm(cq: CallbackQuery, state: FSMContext):
-    """После применения — вернуться к секции."""
-    await cb_config_edit_section(cq, state)
+async def cb_config_edit_confirm(cq: CallbackQuery, state: FSMContext, config: Config):
+    client, _ = await get_client(_uid(cq), config)
+    if not _config_snapshot(cq, client):
+        await cq.answer(t("h.control.refresh"), show_alert=True)
+        return
+    if await _load_config_snapshot(cq, client) is not None:
+        await cb_config_edit_section(cq, state, config)
 
 
 # ─── /reload — runtime reload (3.4.25+) ──────────────────────────────────────

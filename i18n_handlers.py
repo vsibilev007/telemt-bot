@@ -6,6 +6,41 @@
 """
 
 HANDLERS: dict[str, dict[str, str]] = {
+    "h.control.usage": {
+        "ru": "/api capabilities — возможности узла\n/api schema — схема конфигурации\n"
+              "/api state [general,access] — состояние конфигурации\n"
+              "/api validate {…} — проверка изменений\n/api policy — политика доступа\n"
+              "/api policy-set {…} — изменить политику с подтверждением",
+        "en": "/api capabilities — node capabilities\n/api schema — configuration schema\n"
+              "/api state [general,access] — configuration state\n"
+              "/api validate {…} — validate a patch\n/api policy — access policy\n"
+              "/api policy-set {…} — confirm an access-policy patch",
+    },
+    "h.control.refresh": {
+        "ru": "Откройте настройки заново на нужном сервере и повторите действие.",
+        "en": "Reopen the settings on the intended server and try again.",
+    },
+    "h.control.unsupported": {
+        "ru": "Эта операция недоступна на выбранном узле Telemt.",
+        "en": "This operation is unavailable on the selected Telemt node.",
+    },
+    "h.control.json_required": {
+        "ru": "Передайте непустой JSON-объект после команды.",
+        "en": "Pass a nonempty JSON object after the command.",
+    },
+    "h.control.confirm": {
+        "ru": "Сохранить предложенные изменения политики доступа на узле {server}?",
+        "en": "Save the proposed access-policy changes on node {server}?",
+    },
+    "h.control.apply": {"ru": "Сохранить", "en": "Save"},
+    "h.control.cancel": {"ru": "Отмена", "en": "Cancel"},
+    "h.control.cancelled": {"ru": "Отменено", "en": "Cancelled"},
+    "h.control.result": {"ru": "Узел {server}", "en": "Node {server}"},
+    "h.control.policy_saved": {
+        "ru": "Политика сохранена на узле {server}. Активное состояние указано в effective.",
+        "en": "Policy saved on node {server}. See effective for the active snapshot.",
+    },
+
     # ─── Общие каталоги (переиспользуются) ─────────────────────────────────
     "h.common.default_name": {"ru": "друг", "en": "friend"},
     "h.common.gathering": {"ru": "⏳ Собираю данные...", "en": "⏳ Gathering data..."},

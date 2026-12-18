@@ -9,7 +9,7 @@ import i18n
 from i18n import iter_keys, _TABLES
 from i18n import get_lang
 
-CODE_MODULES = ("handlers.py", "keyboards.py", "formatters.py", "scheduler.py", "bot.py")
+CODE_MODULES = ("handlers.py", "control_handlers.py", "keyboards.py", "formatters.py", "scheduler.py", "bot.py")
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
