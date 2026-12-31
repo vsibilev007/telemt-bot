@@ -3,6 +3,8 @@
 CORE: dict[str, dict[str, str]] = {
     # ─── Описания команд в меню Telegram (bot.py) ──────────────────────────
     "cmd.menu":        {"ru": "Главное меню", "en": "Main menu"},
+    "cmd.status":      {"ru": "Состояние всех серверов", "en": "All server statuses"},
+    "cmd.reload_status": {"ru": "Статус перезагрузки по ID", "en": "Check reload status by ID"},
     "cmd.api":         {"ru": "Управление через Telemt Control API", "en": "Telemt Control API tools"},
     "cmd.help":        {"ru": "Справка по боту", "en": "Bot help"},
     "cmd.adduser":     {"ru": "Быстро создать клиента", "en": "Quick create client"},

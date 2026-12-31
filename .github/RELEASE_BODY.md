@@ -1,19 +1,19 @@
-# v1.9 — Telemt 3.5.18 diagnostics / Диагностика Telemt 3.5.18
+# v1.9.1 — Bot help and commands / Справка и команды бота
 
 Docker
 
 ```sh
-docker pull ghcr.io/vsibilev007/telemt-bot:1.9
+docker pull ghcr.io/vsibilev007/telemt-bot:1.9.1
 ```
 
 ## English
 
-- Use `/api schema server.client_mss_prefix` to look up one field or `/api schema server` to inspect a whole section. Run `/api schema` without arguments for the full schema.
-- `/reload_status <id>` shows how the previous generation is shutting down, including cleanup timeouts. The bot checks that the latest observation matches both the reload ID and its phase.
-- **Runtime → Zero counters** shows how many times the wait for a connection permit timed out. The bot displays zero when reported and hides the line when the node omits the counter.
+- Open `/help` for the same Control API commands as `/api`, an example schema lookup and a guide to Runtime → Zero.
+- Find `/status` in the Telegram menu. Outside Lite mode, use `/reload_status` with the ID from the reload response. Help now explains shutdown stages and cleanup timeouts.
+- Lite help lists only available commands and menu items.
 
 ## Русский
 
-- Команда `/api schema server.client_mss_prefix` выводит описание одного поля, а `/api schema server` — всего раздела. Без аргументов `/api schema` по-прежнему возвращает полную схему.
-- В `/reload_status <id>` теперь видно, как завершается работа предыдущего поколения и истекло ли время ожидания очистки. Бот показывает эти сведения, только если в последнем снимке Telemt совпадают идентификатор и этап перезагрузки.
-- В меню **Runtime → Zero counters** видно, сколько раз истекало время ожидания разрешения на подключение. Бот показывает нулевое значение и скрывает строку, если узел не передаёт счётчик.
+- В `/help` доступны все подкоманды `/api`, пример поиска поля в схеме и описание счётчика в Runtime → Zero.
+- В меню Telegram появилась команда `/status`. В полном режиме доступна и `/reload_status`. Укажите ID из ответа на перезагрузку. Справка объясняет этапы завершения старого поколения и тайм-аут очистки.
+- В Lite справка показывает только доступные команды и разделы меню.

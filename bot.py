@@ -34,6 +34,7 @@ async def setup_bot_menu(bot: Bot, config=None):
     lite = config.lite_mode if config else False
     commands = [
         BotCommand(command="menu",    description=t("cmd.menu")),
+        BotCommand(command="status", description=t("cmd.status")),
         BotCommand(command="api",     description=t("cmd.api")),
         BotCommand(command="help",    description=t("cmd.help")),
         BotCommand(command="adduser", description=t("cmd.adduser")),
@@ -46,6 +47,7 @@ async def setup_bot_menu(bot: Bot, config=None):
             BotCommand(command="alert_log", description=t("cmd.alert_log")),
             BotCommand(command="check",     description=t("cmd.check")),
             BotCommand(command="reload",    description=t("cmd.reload")),
+            BotCommand(command="reload_status", description=t("cmd.reload_status")),
         ]
     await bot.set_my_commands(commands, scope=BotCommandScopeDefault())
     await bot.set_chat_menu_button(menu_button=MenuButtonCommands())

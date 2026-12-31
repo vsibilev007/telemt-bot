@@ -64,6 +64,7 @@ Set `SERVER_URL` in `.env` to an address reachable from the bot container.
 | `/start` | Welcome and main menu |
 | `/menu` | Main menu |
 | `/help` | Help |
+| `/api` | Control API for the selected node in a private chat |
 | `/adduser name [days]` | Quick create client |
 | `/find query` | Search client by name |
 | `/check tg://proxy?...` | Node diagnostics |
@@ -71,8 +72,11 @@ Set `SERVER_URL` in `.env` to an address reachable from the bot container.
 | `/alerts` | Alert settings |
 | `/alert_log` | Last 20 alert history |
 | `/status` | Status of all servers |
-| `/reload_status id` | Runtime reload operation status |
+| `/reload_status id` | Reload phase and old-generation shutdown when available |
 | `/id` | Your Telegram ID |
+| `/skip` | Cancel value entry in the configuration editor |
+
+Lite hides `/check`, `/alerts`, `/alert_log`, `/reload`, `/reload_status` and the configuration editor. Use `/skip` only while entering a configuration value. In both modes, **Runtime → Zero** shows connection permit timeouts when the node reports this counter.
 
 
 `/api` in a private chat opens the Control API command list for the selected node, including when a cluster is selected. Availability depends on the Telemt build. Results are sent as JSON attachments.

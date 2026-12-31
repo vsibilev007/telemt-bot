@@ -3463,14 +3463,15 @@ async def cmd_id(message: Message):
 
 
 @router.message(Command("help"))
-async def cmd_help(message: Message):
-    await message.answer("\n\n".join([
-        t("h.help.title"),
-        t("h.help.commands"),
-        t("h.help.menu"),
-        t("h.help.reload"),
-        t("h.help.card"),
-        t("h.help.links"),
-        t("h.help.alerts"),
-        t("h.help.multi"),
-    ]))
+async def cmd_help(message: Message, config: Config):
+    sections = [t("h.help.title"), t("h.help.commands")]
+    if not config.lite_mode:
+        sections[-1] += "\n" + t("h.help.full")
+        sections.append(t("h.help.reload"))
+    sections.append(t("h.help.api") + "\n" + html.escape(t("h.control.usage")))
+    sections.append(t("h.help.menu"))
+    if not config.lite_mode:
+        sections[-1] += "\n" + t("h.help.extra")
+        sections.append(t("h.help.alerts"))
+    sections.extend([t("h.help.card"), t("h.help.links"), t("h.help.multi")])
+    await message.answer("\n\n".join(sections))

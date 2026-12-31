@@ -7,11 +7,11 @@
 
 HANDLERS: dict[str, dict[str, str]] = {
     "h.control.usage": {
-        "ru": "/api capabilities — возможности узла\n/api schema [path] — схема конфигурации\n"
+        "ru": "/api capabilities — возможности узла\n/api schema [path] — схема целиком, раздел или поле\n/api schema server.client_mss_prefix — пример поля\n"
               "/api state [general,access] — состояние конфигурации\n"
               "/api validate {…} — проверка изменений\n/api policy — политика доступа\n"
               "/api policy-set {…} — изменить политику с подтверждением",
-        "en": "/api capabilities — node capabilities\n/api schema [path] — configuration schema\n"
+        "en": "/api capabilities — node capabilities\n/api schema [path] — full schema, section or field\n/api schema server.client_mss_prefix — example field\n"
               "/api state [general,access] — configuration state\n"
               "/api validate {…} — validate a patch\n/api policy — access policy\n"
               "/api policy-set {…} — confirm an access-policy patch",
@@ -164,90 +164,91 @@ HANDLERS: dict[str, dict[str, str]] = {
     },
 
     # ─── Справка /help ─────────────────────────────────────────────────────
-    "h.help.title": {"ru": "📖 <b>Telemt Manager Bot — справка</b>", "en": "📖 <b>Telemt Manager Bot — help</b>"},
+    "h.help.title": {
+        "ru": "<b>Telemt Manager Bot — справка</b>",
+        "en": "<b>Telemt Manager Bot — help</b>",
+    },
     "h.help.commands": {
         "ru": "<b>Команды</b>\n"
-              "/menu — главное меню\n"
-              "/adduser <code>имя [дней]</code> — быстро создать клиента\n"
-              "       <i>пример: /adduser vasya 30</i>\n"
-              "/find <code>запрос</code> — поиск клиента по имени\n"
-              "       <i>пример: /find vas  →  найдёт vasya, vasiliy…</i>\n"
-              "/check <code>tg://proxy?...</code> — диагностика узла\n"
-              "       <i>проверка: DNS, TCP, SSH, Ping, MTProto</i>\n"
-              "/alerts — включить / выключить алерты\n"
-              "/alert_log — история последних 20 алертов\n"
-              "/reload <code>[instant|drain]</code> — runtime reload (3.4.25+)\n"
-              "       <i>instant — мгновенное, drain — плавное завершение сессий</i>\n"
-              "/reload_status <code>&lt;id&gt;</code> — статус reload операции\n"
-              "       <i>accepted/preparing/activating/succeeded/failed</i>\n"
-              "/id — ваш Telegram ID",
+              "/start — приветствие и главное меню\n"
+              "/menu — открыть меню и выбрать сервер\n"
+              "/status — состояние всех серверов\n"
+              "/help — эта справка\n"
+              "/id — ваш Telegram ID\n"
+              "/adduser <code>имя [дней]</code> — создать клиента, например <code>/adduser vasya 30</code>\n"
+              "/find <code>запрос</code> — поиск по части имени, например <code>/find vas</code>",
         "en": "<b>Commands</b>\n"
-              "/menu — main menu\n"
-              "/adduser <code>name [days]</code> — quickly create a client\n"
-              "       <i>example: /adduser vasya 30</i>\n"
-              "/find <code>query</code> — search for a client by name\n"
-              "       <i>example: /find vas  →  finds vasya, vasiliy…</i>\n"
-              "/check <code>tg://proxy?...</code> — node diagnostics\n"
-              "       <i>checks: DNS, TCP, SSH, Ping, MTProto</i>\n"
-              "/alerts — enable / disable alerts\n"
+              "/start — welcome and main menu\n"
+              "/menu — open the menu and choose a server\n"
+              "/status — check all servers\n"
+              "/help — show this guide\n"
+              "/id — your Telegram ID\n"
+              "/adduser <code>name [days]</code> — create a client, e.g. <code>/adduser vasya 30</code>\n"
+              "/find <code>query</code> — search by part of a name, e.g. <code>/find vas</code>",
+    },
+    "h.help.full": {
+        "ru": "/check <code>tg://proxy?...</code> — проверить DNS, TCP, SSH, Ping и MTProto\n"
+              "/alerts — включить или отключить оповещения\n"
+              "/alert_log — последние 20 оповещений\n"
+              "/skip — отменить ввод значения в редакторе конфигурации",
+        "en": "/check <code>tg://proxy?...</code> — check DNS, TCP, SSH, Ping and MTProto\n"
+              "/alerts — turn alerts on or off\n"
               "/alert_log — last 20 alerts\n"
-              "/reload <code>[instant|drain]</code> — runtime reload (3.4.25+)\n"
-              "       <i>instant — instant, drain — graceful session finish</i>\n"
-              "/reload_status <code>&lt;id&gt;</code> — reload operation status\n"
-              "       <i>accepted/preparing/activating/succeeded/failed</i>\n"
-              "/id — your Telegram ID",
+              "/skip — cancel value entry in the configuration editor",
+    },
+    "h.help.api": {
+        "ru": "<b>Control API</b>\n"
+              "/api — команды выбранного узла в личном чате. Доступность зависит от версии Telemt.",
+        "en": "<b>Control API</b>\n"
+              "/api — list commands for the selected node in a private chat. Availability depends on the Telemt version.",
+    },
+    "h.help.reload": {
+        "ru": "<b>Перезагрузка без перезапуска процесса (Telemt 3.4.25+)</b>\n"
+              "/reload instant — мгновенное переключение с отменой старых сессий. Это режим по умолчанию.\n"
+              "/reload drain — дождаться завершения старых сессий.\n"
+              "/reload_status <code>&lt;id&gt;</code> — подставьте ID из ответа, например <code>/reload_status 7</code>.\n"
+              "Этапы операции — accepted, preparing, activating, succeeded или failed.\n"
+              "Если ID и этап совпадают с последним снимком Telemt, бот показывает завершение старого поколения. retiring — начало, draining — ожидание завершения сессий, retired — Middle-End остановлен, cleanup_timeout — время очистки истекло.\nДаже при succeeded может истечь время очистки Middle-End. Проверьте предупреждения.",
+        "en": "<b>Runtime reload (Telemt 3.4.25+)</b>\n"
+              "/reload instant — switch immediately and cancel old sessions. This is the default.\n"
+              "/reload drain — let old sessions finish.\n"
+              "/reload_status <code>&lt;id&gt;</code> — use the ID from the reply, e.g. <code>/reload_status 7</code>.\n"
+              "Phases include accepted, preparing, activating, succeeded and failed.\n"
+              "When the ID and phase match the latest Telemt observation, the bot shows how the old generation is shutting down. retiring — started, draining — waiting for sessions, retired — Middle-End stopped, cleanup_timeout — cleanup timed out.\nMiddle-End cleanup can time out even after succeeded. Check the warnings.",
     },
     "h.help.menu": {
         "ru": "<b>Главное меню</b>\n"
-              "🟢 <b>Состояние сервера</b> — dashboard: статус, uptime, версия, соединения, bad-классы, handshake-ошибки\n"
-              "📊 <b>Отчёт по трафику</b> — все клиенты за 1/7/30 дней, сортировка по потреблению, 📈 график топ-15\n"
-              "👥 <b>Все клиенты</b> — список с пагинацией и 🔍 поиском\n"
-              "➕ <b>Новый клиент</b> — пошаговый мастер (6 шагов)\n"
-              "➕➕ <b>Массово</b> — несколько юзеров за раз: шаблон имени, кнопки количества и срока, квота — перед созданием показывает превью\n"
-              "⚡ <b>Runtime</b> — Gates, Init, ME Quality, Upstream Quality, Events, Connections, TLS Fingerprints\n"
-              "⚠️ <b>Истекающие</b> — клиенты с истекающим сроком, массовое удаление истёкших\n"
-              "🔒 <b>Безопасность</b> — Posture, IP Whitelist, Effective Limits\n"
-              "🔗 <b>Upstreams</b> — RTT и статус апстримов\n"
-              "📡 <b>DC / Writers</b> — статус датацентров и ME Writers\n"
-              "📤 <b>Бэкап</b> — выгрузка <code>telemt.toml</code> файлом в чат\n"
-              "🌐 <b>WEB Proxy</b> — статус, сессии, lifecycle (pause/drain/resume), debug\n"
-              "🔍 <b>Проверить прокси</b> — диагностика узла: DNS, TCP, SSH, Ping, MTProto\n"
-              "⚙️ <b>Конфиг</b> — редактирование настроек сервера (General, Timeouts, Censorship…)",
+              "Состояние сервера — версия, время работы, соединения и ошибки.\n"
+              "Все клиенты — список, поиск и массовое создание. Новый клиент — пошаговое создание.\n"
+              "Бэкап — файл <code>telemt.toml</code> в чате.\n"
+              "Runtime → Zero — счётчики Zero counters. Если узел передаёт <code>accept_permit_timeout_total</code>, бот показывает число тайм-аутов ожидания разрешения на подключение, включая ноль.",
         "en": "<b>Main menu</b>\n"
-              "🟢 <b>Server state</b> — dashboard: status, uptime, version, connections, bad classes, handshake errors\n"
-              "📊 <b>Traffic report</b> — all clients for 1/7/30 days, sorted by consumption, 📈 top-15 chart\n"
-              "👥 <b>All clients</b> — list with pagination and 🔍 search\n"
-              "➕ <b>New client</b> — step-by-step wizard (6 steps)\n"
-              "➕➕ <b>Bulk</b> — several users at once: name template, count and expiry buttons, quota — with a preview before creating\n"
-              "⚡ <b>Runtime</b> — Gates, Init, ME Quality, Upstream Quality, Events, Connections, TLS fingerprints\n"
-              "⚠️ <b>Expiring</b> — clients with an expiring term, mass delete of expired ones\n"
-              "🔒 <b>Security</b> — Posture, IP Whitelist, Effective Limits\n"
-              "🔗 <b>Upstreams</b> — RTT and status of upstreams\n"
-              "📡 <b>DC / Writers</b> — datacenter and ME Writers status\n"
-              "📤 <b>Backup</b> — unload <code>telemt.toml</code> as a file to the chat\n"
-              "🌐 <b>WEB Proxy</b> — status, sessions, lifecycle (pause/drain/resume), debug\n"
-              "🔍 <b>Check proxy</b> — node diagnostics: DNS, TCP, SSH, Ping, MTProto\n"
-              "⚙️ <b>Config</b> — editing server settings (General, Timeouts, Censorship…)",
+              "Server status — version, uptime, connections and errors.\n"
+              "All clients — list, search and bulk creation. New client — guided setup.\n"
+              "Backup — receive <code>telemt.toml</code> in the chat.\n"
+              "Runtime → Zero — view Zero counters. If the node reports <code>accept_permit_timeout_total</code>, the bot shows how often the wait for a connection permit timed out, including zero.",
     },
-    "h.help.reload": {
-        "ru": "<b>Runtime Reload (3.4.25+)</b>\n"
-              "/reload instant — мгновенное переключение поколения\n"
-              "/reload drain — плавное завершение старых сессий\n"
-              "/reload_status — проверка статуса reload\n"
-              "Нужен при изменении: censorship, timeouts, upstreams, general.modes\n"
-              "НЕ нужен при: server, network, пути логов",
-        "en": "<b>Runtime Reload (3.4.25+)</b>\n"
-              "/reload instant — instant generation switch\n"
-              "/reload drain — graceful finish of old sessions\n"
-              "/reload_status — check reload status\n"
-              "Needed after changing: censorship, timeouts, upstreams, general.modes\n"
-              "NOT needed after: server, network, log paths",
+    "h.help.extra": {
+        "ru": "Отчёт по трафику — за 1, 7 или 30 дней с графиком первых 15 клиентов.\n"
+              "Истекающие — сроки и удаление просроченных клиентов.\n"
+              "Безопасность — разрешённые IP и действующие лимиты.\n"
+              "Upstreams и DC / Writers — задержки, состояние датацентров и ME Writers.\n"
+              "WEB Proxy — сессии и управление, если узел поддерживает WEB.\n"
+              "Проверка прокси — диагностика по ссылке. Конфигурация — настройки узла.\n"
+              "Карточка клиента — график трафика за 24 часа, 7, 14 или 30 дней.",
+        "en": "Traffic report — 1, 7 or 30 days with a chart of the top 15 clients.\n"
+              "Expiring — review expiry dates and remove expired clients.\n"
+              "Security — allowed IPs and effective limits.\n"
+              "Upstreams and DC / Writers — latency, data centers and ME Writers.\n"
+              "WEB Proxy — sessions and controls on supported nodes.\n"
+              "Check proxy — diagnose a link. Config — edit node settings.\n"
+              "Client card — traffic chart for 24 hours, 7, 14 or 30 days.",
     },
     "h.help.card": {
         "ru": "<b>Карточка клиента</b>\n"
-              "Редактирование полей • смена секрета • 🔄 сброс квоты • 📊 история трафика с 📈 графиком (24ч / 7 / 14 / 30 дней)",
+              "Редактирование, смена секрета и сброс квоты.",
         "en": "<b>Client card</b>\n"
-              "Field editing • secret rotation • 🔄 quota reset • 📊 traffic history with 📈 chart (24h / 7 / 14 / 30 days)",
+              "Edit settings, rotate the secret or reset the quota.",
     },
     "h.help.links": {
         "ru": "<b>Ссылки</b>\n"
