@@ -48,7 +48,7 @@ async def cmd_api(message: Message, command: CommandObject, state: FSMContext, c
     if action not in (*_READ_COMMANDS, "validate", "policy-set"):
         await message.answer(t("h.control.usage"), parse_mode=None)
         return
-    if args and action in ("capabilities", "schema", "policy"):
+    if args and action in ("capabilities", "policy"):
         await message.answer(t("h.control.usage"), parse_mode=None)
         return
 
@@ -67,6 +67,16 @@ async def cmd_api(message: Message, command: CommandObject, state: FSMContext, c
         if action in _READ_COMMANDS:
             method = getattr(client, _READ_COMMANDS[action])
             data = await method(args) if action == "state" else await method()
+            if action == "schema" and args:
+                prefix = (f"{args}.", f"{args}[]")
+                fields = [
+                    field for field in data.get("fields", [])
+                    if field["path"] == args or field["path"].startswith(prefix)
+                ]
+                if not fields:
+                    await message.answer(t("h.control.schema_no_match", path=args), parse_mode=None)
+                    return
+                data = {**data, "fields": fields}
         elif action == "validate":
             data = await client.validate_config(patch)
         else:

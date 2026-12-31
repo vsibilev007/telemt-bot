@@ -1,6 +1,10 @@
 """Строки formatters.py — тексты ответов (prefix: fmt.)."""
 
 FORMATTERS: dict[str, dict[str, str]] = {
+    "fmt.zero.permit_timeouts": {
+        "ru": "  Истекло ожиданий разрешения на подключение: {count}",
+        "en": "  Connection permit waits timed out: {count}",
+    },
     # ─── Общие ──────────────────────────────────────────────────────────────
     "fmt.common.connect":       {"ru": "Подключить", "en": "Connect"},
     "fmt.common.ms":            {"ru": "мс", "en": "ms"},

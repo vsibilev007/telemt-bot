@@ -7,14 +7,18 @@
 
 HANDLERS: dict[str, dict[str, str]] = {
     "h.control.usage": {
-        "ru": "/api capabilities — возможности узла\n/api schema — схема конфигурации\n"
+        "ru": "/api capabilities — возможности узла\n/api schema [path] — схема конфигурации\n"
               "/api state [general,access] — состояние конфигурации\n"
               "/api validate {…} — проверка изменений\n/api policy — политика доступа\n"
               "/api policy-set {…} — изменить политику с подтверждением",
-        "en": "/api capabilities — node capabilities\n/api schema — configuration schema\n"
+        "en": "/api capabilities — node capabilities\n/api schema [path] — configuration schema\n"
               "/api state [general,access] — configuration state\n"
               "/api validate {…} — validate a patch\n/api policy — access policy\n"
               "/api policy-set {…} — confirm an access-policy patch",
+    },
+    "h.control.schema_no_match": {
+        "ru": "В схеме выбранного узла нет пути {path}.",
+        "en": "The selected node's schema has no path matching {path}.",
     },
     "h.control.refresh": {
         "ru": "Откройте настройки заново на нужном сервере и повторите действие.",
@@ -398,6 +402,14 @@ HANDLERS: dict[str, dict[str, str]] = {
     "h.reload.bad_mode": {"ru": "❌ Неверный режим. Допустимые: <code>instant</code>, <code>drain</code>\n\n", "en": "❌ Invalid mode. Allowed: <code>instant</code>, <code>drain</code>\n\n"},
     "h.reload.instant_hint": {"ru": "<b>instant</b> — мгновенное переключение, старые сессии отменяются\n", "en": "<b>instant</b> — instant switch, old sessions are cancelled\n"},
     "h.reload.drain_hint": {"ru": "<b>drain</b> — плавное завершение старых сессий", "en": "<b>drain</b> — graceful finish of old sessions"},
+    "h.reload.retirement": {
+        "ru": "Завершение старого поколения {generation}: {status}",
+        "en": "Retirement of old generation {generation}: {status}",
+    },
+    "h.reload.retirement_retiring": {"ru": "началось", "en": "started"},
+    "h.reload.retirement_draining": {"ru": "ожидание завершения сессий", "en": "waiting for sessions to finish"},
+    "h.reload.retirement_retired": {"ru": "Middle-End остановлен", "en": "Middle-End stopped"},
+    "h.reload.retirement_cleanup_timeout": {"ru": "истекло время очистки Middle-End", "en": "Middle-End cleanup timed out"},
     "h.reload.usage": {"ru": "Использование: <code>/reload_status &lt;id&gt;</code>", "en": "Usage: <code>/reload_status &lt;id&gt;</code>"},
 
     # ─── WEB runtime ───────────────────────────────────────────────────────

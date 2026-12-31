@@ -7,7 +7,9 @@ import aiohttp
 
 from api_client import ApiError, TelemetClient, _get_session, close_http_sessions
 from control_handlers import cb_api_policy, cmd_api
-from handlers import fsm_config_edit_value
+from formatters import format_zero_all
+from handlers import cmd_reload_status, fsm_config_edit_value
+from i18n import t
 import scheduler
 
 
@@ -95,6 +97,71 @@ class TransportTests(IsolatedAsyncioTestCase):
 
 
 class HandlerTests(IsolatedAsyncioTestCase):
+    async def test_schema_filter_keeps_the_requested_section_and_metadata(self):
+        client = SimpleNamespace(get_config_schema=AsyncMock(return_value={
+            "schema_version": 1,
+            "fields": [
+                {"path": "server.client_mss_prefix"},
+                {"path": "server.listeners[].ip"},
+                {"path": "server_extra.ignored"},
+            ],
+        }))
+        message = SimpleNamespace(
+            from_user=SimpleNamespace(id=1), answer=AsyncMock(), answer_document=AsyncMock(),
+        )
+        with patch("control_handlers.get_client", return_value=(client, SimpleNamespace(name="node"))):
+            await cmd_api(message, SimpleNamespace(args="schema server"), None, None)
+            attachment = message.answer_document.call_args.args[0]
+            assert b"server.client_mss_prefix" in attachment.data
+            assert b"server.listeners[].ip" in attachment.data
+            assert b"schema_version" in attachment.data
+            assert b"server_extra" not in attachment.data
+            await cmd_api(message, SimpleNamespace(args="schema server.missing"), None, None)
+            message.answer_document.assert_awaited_once()
+            assert "server.missing" in message.answer.call_args.args[0]
+
+    async def test_reload_status_only_displays_retirement_for_matching_sample(self):
+        state = {
+            "reload_observation": "sampled",
+            "reload": {
+                "reload_id": 7, "phase": "succeeded",
+                "retiring_generation": 1, "retirement": "cleanup_timeout",
+            },
+        }
+        client = SimpleNamespace(
+            get_reload_status=AsyncMock(return_value={
+                "state": "succeeded", "mode": "drain", "target_generation": 2,
+                "warnings": ["scope <test>"],
+            }),
+            get_config_state=AsyncMock(return_value=state),
+        )
+        message = SimpleNamespace(
+            from_user=SimpleNamespace(id=1), text="/reload_status 7", answer=AsyncMock(),
+        )
+        config = SimpleNamespace(lite_mode=False)
+        with patch("handlers.get_client", return_value=(client, None)), patch(
+            "handlers.t", side_effect=lambda key, **values: f"{key} {values}",
+        ):
+            await cmd_reload_status(message, config)
+            text = message.answer.call_args.args[0]
+            assert "h.reload.retirement_cleanup_timeout" in text
+            assert "scope &lt;test&gt;" in text
+            client.get_config_state.assert_awaited_once_with("root")
+
+            state["reload"]["reload_id"] = 8
+            await cmd_reload_status(message, config)
+            assert "h.reload.retirement" not in message.answer.call_args.args[0]
+
+            state["reload"]["reload_id"] = 7
+            state["reload"]["phase"] = "draining"
+            await cmd_reload_status(message, config)
+            assert "h.reload.retirement" not in message.answer.call_args.args[0]
+
+            client.get_config_state.side_effect = ApiError("not_found", "Missing route", 404)
+            await cmd_reload_status(message, config)
+            assert "succeeded" in message.answer.call_args.args[0]
+            assert "h.reload.retirement" not in message.answer.call_args.args[0]
+
     async def test_config_entry_keeps_the_revision_from_the_edit_prompt(self):
         client = SimpleNamespace(base_url="http://telemt", patch_config=AsyncMock(return_value={}))
         state = SimpleNamespace(
@@ -157,3 +224,12 @@ def test_lite_scheduler_registers_only_heartbeat():
     ):
         scheduler.setup(None, SimpleNamespace(lite_mode=True))
     assert [call.kwargs["id"] for call in timer.add_job.call_args_list] == ["heartbeat"]
+
+
+def test_zero_counters_distinguish_missing_permit_timeouts_from_zero():
+    line = t("fmt.zero.permit_timeouts", count="0")
+    assert line not in format_zero_all({"core": {}})
+    assert line in format_zero_all({"core": {"accept_permit_timeout_total": 0}})
+    assert t("fmt.zero.permit_timeouts", count="1,234") in format_zero_all(
+        {"core": {"accept_permit_timeout_total": 1234}}
+    )

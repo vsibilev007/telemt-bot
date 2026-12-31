@@ -136,6 +136,17 @@ ALERT_WRITERS_LOW_PCT=80
 
 ---
 
+## Inspecting Telemt 3.5.18 from the bot
+
+1. Open a private chat with the bot using a Telegram account listed in `ALLOWED_USERS`. In `/menu`, select the target node. Configure `SERVER_URL` (or `SERVER_1_URL` for the first indexed node) to an address reachable from the bot. If Telemt requires an Authorization header, set `SERVER_AUTH` (or `SERVER_1_AUTH`) in the local `.env` to the exact configured header value. Keep the token out of Git and Telegram.
+2. Send `/api schema server.client_mss_prefix` to download a JSON file containing that field's contract. Send `/api schema general` to get an entire section. The `api.config_write` flag determines whether a field can be changed through the API. On Telemt 3.5.18, `server.client_mss_prefix` is managed in the server configuration file. Stop if the field is missing or the schema request is unavailable and check the selected node and its version.
+3. For an existing reload outside Lite mode, send `/reload_status 7`, replacing `7` with the ID returned by Telemt. The status shows old-generation retirement when the latest sampled operation matches the ID and phase. A reload can succeed even if Middle-End cleanup timed out. Look at the warnings for session and background task timeouts. If there is no retirement line, the historical reload status still applies.
+4. In the Runtime menu, select `Zero` to open Zero counters. When the API reports `accept_permit_timeout_total`, the bot displays it even if it is zero. This counts expired waits for a connection permit. It excludes sockets closed during a generation handover.
+
+Telemt 3.5.18's reference describes a dedicated WEB user-link route, but the release handlers and route catalog do not implement it. The bot continues using the existing WEB link flow.
+
+Sources checked on 2026-12-31 for Telemt 3.5.18. [Release notes](https://github.com/telemt/telemt/releases/tag/3.5.18) · [Control API contract](https://github.com/telemt/telemt/blob/3.5.18/docs/Architecture/API/API.md) · [Route catalog](https://github.com/telemt/telemt/blob/3.5.18/src/api/discovery/operations.json)
+
 ## See Also
 
 - [Quick Start Guide](QUICKSTART.en.md)

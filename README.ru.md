@@ -77,7 +77,7 @@ docker compose up -d
 
 Команда `/api` в личном чате показывает операции Control API для выбранного узла, в том числе при выборе кластера. Доступность зависит от сборки Telemt. Результаты приходят JSON-файлами.
 
-- `/api capabilities`, `/api schema`, `/api state general,access` показывают возможности, схему и состояние опубликованной конфигурации. Без списка секций выводятся все секции.
+- `/api capabilities`, `/api schema [path]`, `/api state general,access` показывают возможности, схему и состояние опубликованной конфигурации. Без пути или списка секций бот возвращает полный отчёт. См. [проверку Telemt 3.5.18](docs/CONFIGURATION.ru.md#проверка-telemt-3518-из-бота).
 - `/api validate {"general":{"log_level":"normal"}}` проверяет изменения без записи.
 - `/api policy` показывает политику доступа. `/api policy-set {"user_max_tcp_conns_global_each":12}` запрашивает подтверждение перед записью.
 

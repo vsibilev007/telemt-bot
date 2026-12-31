@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import asyncio
+import html
 import logging
 import re
 import secrets
@@ -2986,12 +2987,35 @@ async def cmd_reload_status(message: Message, config: Config):
         f"Статус: <code>{state_name}</code>",
     ]
 
+    try:
+        # The public reload response omits retirement metadata. Request a
+        # minimal config projection and only use the matching latest record.
+        config_state = await client.get_config_state("root")
+    except ApiError:
+        config_state = {}
+    observation = config_state.get("reload") or {}
+    if (
+        config_state.get("reload_observation") == "sampled"
+        and observation.get("reload_id") == reload_id
+        and observation.get("phase") == state_name
+    ):
+        retirement = observation.get("retirement")
+        generation = observation.get("retiring_generation")
+        if generation is not None and retirement in (
+            "retiring", "draining", "retired", "cleanup_timeout",
+        ):
+            lines.append(t(
+                "h.reload.retirement",
+                generation=html.escape(str(generation)),
+                status=t(f"h.reload.retirement_{retirement}"),
+            ))
+
     if result.get("error"):
-        lines.append(f"Ошибка: {result['error']}")
+        lines.append(f"Ошибка: {html.escape(result['error'])}")
     if result.get("warnings"):
-        lines.append(f"Предупреждения: {', '.join(result['warnings'])}")
+        lines.append(f"Предупреждения: {html.escape(', '.join(result['warnings']))}")
     if result.get("deferred_process_fields"):
-        lines.append(f"Отложенные: {', '.join(result['deferred_process_fields'])}")
+        lines.append(f"Отложенные: {html.escape(', '.join(result['deferred_process_fields']))}")
     if result.get("finished_at_epoch_secs"):
         from tz import fmt_datetime
         lines.append(f"Завершено: {fmt_datetime(result['finished_at_epoch_secs'])}")

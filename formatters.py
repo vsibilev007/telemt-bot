@@ -654,7 +654,7 @@ def format_zero_all(d: dict) -> str:
     me = d.get("middle_proxy") or {}
     pool = d.get("pool") or {}
     desync = d.get("desync") or {}
-    return "\n".join([
+    lines = [
         "<b>0️⃣ Zero counters</b>",
         "",
         f"  Uptime: {fmt_uptime(core.get('uptime_seconds', 0))}",
@@ -663,7 +663,11 @@ def format_zero_all(d: dict) -> str:
         f"  Upstream: {upstream.get('connect_success_total', 0):,} ok / {upstream.get('connect_fail_total', 0):,} fail",
         f"  ME reconnect: {me.get('reconnect_success_total', 0):,}/{me.get('reconnect_attempt_total', 0):,}",
         f"  Pool swaps: {pool.get('pool_swap_total', 0):,}  desync: {desync.get('desync_total', 0):,}",
-    ])
+    ]
+    permit_timeouts = core.get("accept_permit_timeout_total")
+    if type(permit_timeouts) is int:
+        lines.append(t("fmt.zero.permit_timeouts", count=f"{permit_timeouts:,}"))
+    return "\n".join(lines)
 
 
 def format_minimal_all(d: dict) -> str:

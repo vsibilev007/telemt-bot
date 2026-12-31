@@ -77,7 +77,7 @@ Set `SERVER_URL` in `.env` to an address reachable from the bot container.
 
 `/api` in a private chat opens the Control API command list for the selected node, including when a cluster is selected. Availability depends on the Telemt build. Results are sent as JSON attachments.
 
-- `/api capabilities`, `/api schema`, `/api state general,access` show capabilities, configuration schema and published state. Omit the section list to show all sections.
+- `/api capabilities`, `/api schema [path]`, `/api state general,access` show capabilities, configuration schema and published state. Omit the schema path or state section list to get the full report. See the [Telemt 3.5.18 checks](docs/CONFIGURATION.en.md#inspecting-telemt-3518-from-the-bot).
 - `/api validate {"general":{"log_level":"normal"}}` checks a patch without writing it.
 - `/api policy` reads access policy. `/api policy-set {"user_max_tcp_conns_global_each":12}` asks for confirmation before writing it.
 
