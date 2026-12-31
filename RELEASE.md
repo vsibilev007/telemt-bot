@@ -1,6 +1,6 @@
 # Release Notes
 
-## v1.9.1 — Bot help and commands / Справка и команды бота (unreleased)
+## v1.9.1 — Bot help and commands / Справка и команды бота
 
 ### English
 
